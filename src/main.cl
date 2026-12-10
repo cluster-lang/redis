@@ -12,10 +12,10 @@ import "src/server.cl"
 
 // ------------------------------------------------------------------------------
 // Function: handle_client
-// Syntax:   fn handle_client(store: RedisStore, client_fd: int) -> int
+// Syntax:   fn handle_client(&store: RedisStore, client_fd: int) -> int
 // Purpose:  Per-client connection coroutine loop receiving RESP commands and streaming responses.
 // ------------------------------------------------------------------------------
-fn handle_client(store: RedisStore, client_fd: int) -> int:
+fn handle_client(&store: RedisStore, client_fd: int) -> int:
     session := session_new(client_fd)
     while 1:
         req := tcp_read(client_fd, 65536)
@@ -24,16 +24,18 @@ fn handle_client(store: RedisStore, client_fd: int) -> int:
         resp := server_process_buffer_session(store, session, req)
         if len(resp) > 0:
             tcp_write(client_fd, resp)
+    mutex_lock(store.lock)
     store_unsubscribe_all(store, client_fd)
+    mutex_unlock(store.lock)
     tcp_close(client_fd)
     return 0
 
 // ------------------------------------------------------------------------------
 // Function: run_self_test
-// Syntax:   fn run_self_test(store: RedisStore) -> int
+// Syntax:   fn run_self_test(&store: RedisStore) -> int
 // Purpose:  Executes in-memory sanity check validating engine and protocol response.
 // ------------------------------------------------------------------------------
-fn run_self_test(store: RedisStore) -> int:
+fn run_self_test(&store: RedisStore) -> int:
     println("Running in-process engine verification...")
     r1 := server_execute(store, "SET test:key cluster-redis-ok")
     assert(r1 == "+OK\r\n")

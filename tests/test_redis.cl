@@ -20,12 +20,12 @@ fn main() -> int:
     println("--- Testing Cluster-Redis 100% Comprehensive Engine ---")
     store := store_new()
     session := session_new(100)
-    
+
     // 1. Basic Strings & Connection
     assert(server_execute_args_session(store, session, ["PING"]) == "+PONG\r\n")
     assert(server_execute_args_session(store, session, ["PING", "hello"]) == "$5\r\nhello\r\n")
     assert(server_execute_args_session(store, session, ["ECHO", "test123"]) == "$7\r\ntest123\r\n")
-    
+
     server_execute_args_session(store, session, ["SET", "user:1", "alice"])
     assert(server_execute_args_session(store, session, ["GET", "user:1"]) == "$5\r\nalice\r\n")
     assert(server_execute_args_session(store, session, ["EXISTS", "user:1"]) == ":1\r\n")
@@ -35,7 +35,7 @@ fn main() -> int:
     assert(server_execute_args_session(store, session, ["APPEND", "user:1", "_smith"]) == ":11\r\n")
     assert(server_execute_args_session(store, session, ["GET", "user:1"]) == "$11\r\nalice_smith\r\n")
     println("-> 1. Strings & Connection passed!")
-    
+
     // 2. Advanced Strings (SETNX, GETSET, GETRANGE, SETRANGE, MSETNX)
     assert(server_execute_args_session(store, session, ["SETNX", "user:1", "bob"]) == ":0\r\n")
     assert(server_execute_args_session(store, session, ["SETNX", "user:2", "bob"]) == ":1\r\n")
@@ -53,7 +53,7 @@ fn main() -> int:
     assert(server_execute_args_session(store, session, ["INCRBY", "count", "50"]) == ":60\r\n")
     assert(server_execute_args_session(store, session, ["DECRBY", "count", "20"]) == ":40\r\n")
     println("-> 3. Atomic counter operations passed!")
-    
+
     // 4. Lists / Queues
     server_execute_args_session(store, session, ["RPUSH", "queue", "item1", "item2"])
     server_execute_args_session(store, session, ["LPUSH", "queue", "item0"])
@@ -61,13 +61,13 @@ fn main() -> int:
     assert(server_execute_args_session(store, session, ["TYPE", "queue"]) == "+list\r\n")
     assert(server_execute_args_session(store, session, ["LINDEX", "queue", "0"]) == "$5\r\nitem0\r\n")
     assert(server_execute_args_session(store, session, ["LINDEX", "queue", "2"]) == "$5\r\nitem2\r\n")
-    
+
     assert(server_execute_args_session(store, session, ["LPOP", "queue"]) == "$5\r\nitem0\r\n")
     assert(server_execute_args_session(store, session, ["RPOP", "queue"]) == "$5\r\nitem2\r\n")
     assert(server_execute_args_session(store, session, ["LPOP", "queue"]) == "$5\r\nitem1\r\n")
     assert(server_execute_args_session(store, session, ["LPOP", "queue"]) == "$-1\r\n")
     println("-> 4. List and queue operations passed!")
-    
+
     // 5. Hashes (HSET, HGET, HDEL, HEXISTS, HLEN, HGETALL)
     assert(server_execute_args_session(store, session, ["HSET", "profile:1", "name", "Bob", "age", "30"]) == ":2\r\n")
     assert(server_execute_args_session(store, session, ["TYPE", "profile:1"]) == "+hash\r\n")
@@ -79,7 +79,7 @@ fn main() -> int:
     assert(server_execute_args_session(store, session, ["HDEL", "profile:1", "age"]) == ":1\r\n")
     assert(server_execute_args_session(store, session, ["HLEN", "profile:1"]) == ":1\r\n")
     println("-> 5. Hash table operations passed!")
-    
+
     // 6. Sets (SADD, SREM, SMEMBERS, SISMEMBER, SCARD)
     assert(server_execute_args_session(store, session, ["SADD", "tags", "red", "green", "blue"]) == ":3\r\n")
     assert(server_execute_args_session(store, session, ["TYPE", "tags"]) == "+set\r\n")
@@ -98,19 +98,19 @@ fn main() -> int:
     assert(server_execute_args_session(store, session, ["ZRANK", "leaderboard", "Bob"]) == ":0\r\n")
     assert(server_execute_args_session(store, session, ["ZRANK", "leaderboard", "Alice"]) == ":1\r\n")
     assert(server_execute_args_session(store, session, ["ZRANK", "leaderboard", "Charlie"]) == ":2\r\n")
-    
+
     let z_asc: vector[string] = store_zrange(store, "leaderboard", 0, -1, 0)
     assert(len(z_asc) == 3)
     assert(z_asc[0] == "Bob")
     assert(z_asc[1] == "Alice")
     assert(z_asc[2] == "Charlie")
-    
+
     let z_desc: vector[string] = store_zrevrange(store, "leaderboard", 0, -1, 0)
     assert(len(z_desc) == 3)
     assert(z_desc[0] == "Charlie")
     assert(z_desc[1] == "Alice")
     assert(z_desc[2] == "Bob")
-    
+
     assert(server_execute_args_session(store, session, ["ZREM", "leaderboard", "Bob"]) == ":1\r\n")
     assert(server_execute_args_session(store, session, ["ZCARD", "leaderboard"]) == ":2\r\n")
     println("-> 7. Sorted Sets (ZSets - Leaderboards) passed!")
@@ -133,10 +133,10 @@ fn main() -> int:
     // 9. Pub/Sub Engine
     sub_res := server_execute_args_session(store, session, ["SUBSCRIBE", "news:tech"])
     assert(string_contains(sub_res, "subscribe") == 1)
-    
+
     pub_cnt := server_execute_args_session(store, session, ["PUBLISH", "news:tech", "Cluster v1.0 Released"])
     assert(pub_cnt == ":1\r\n")
-    
+
     unsub_res := server_execute_args_session(store, session, ["UNSUBSCRIBE", "news:tech"])
     assert(string_contains(unsub_res, "unsubscribe") == 1)
     println("-> 9. Pub/Sub Messaging Engine passed!")
@@ -156,7 +156,7 @@ fn main() -> int:
     snap_file := "/tmp/redis_snap_test.clb"
     assert(server_execute_args_session(store, session, ["SAVE", snap_file]) == "+OK\r\n")
     assert(file_exists(snap_file) == 1)
-    
+
     restored_store := store_new()
     restored_session := session_new(101)
     cnt_resp := server_execute_args_session(restored_store, restored_session, ["LOAD", snap_file])
@@ -220,15 +220,15 @@ fn main() -> int:
     println("-> 17. Testing Lua Scripting Engine (EVAL, EVALSHA, SCRIPT)...")
     lua_code := "return redis.call('get', KEYS[1])"
     load_res := server_execute_args_session(store, session, ["SCRIPT", "LOAD", lua_code])
-    sha := substring(load_res, 4, 40)
+    sha := substring(load_res, 5, 40)
     assert(len(sha) == 40)
     exists_res := server_execute_args_session(store, session, ["SCRIPT", "EXISTS", sha])
     assert(exists_res == "*1\r\n:1\r\n")
-    
+
     // Direct EVAL executing redis.call
     eval_res := server_execute_args_session(store, session, ["EVAL", lua_code, "1", "user:renamed"])
     assert(eval_res == "$11\r\nalice_smith\r\n")
-    
+
     // EVALSHA executing cached script
     sha_res := server_execute_args_session(store, session, ["EVALSHA", sha, "1", "user:renamed"])
     assert(sha_res == "$11\r\nalice_smith\r\n")

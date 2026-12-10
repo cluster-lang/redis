@@ -54,7 +54,7 @@ fn resp_encode_empty_array() -> string:
     return "*0\r\n"
 
 // Encodes an Array of Bulk Strings (*<count>\r\n...)
-fn resp_encode_array(items: vector[string]) -> string:
+fn resp_encode_array(&items: vector[string]) -> string:
     let mut out: string = "*" + str(len(items)) + "\r\n"
     let mut i: int = 0
     while i < len(items):
@@ -65,14 +65,14 @@ fn resp_encode_array(items: vector[string]) -> string:
 
 // ------------------------------------------------------------------------------
 // Function: resp_parse_command_at
-// Syntax:   fn resp_parse_command_at(raw: string, c: RespCursor) -> vector[string]
+// Syntax:   fn resp_parse_command_at(raw: string, &c: RespCursor) -> vector[string]
 // Purpose:  Parses the next command token array from raw socket buffer starting at cursor c.
 //           Supports both structured RESP Arrays (*<count>...) and inline CLI commands.
 // ------------------------------------------------------------------------------
-fn resp_parse_command_at(raw: string, c: RespCursor) -> vector[string]:
+fn resp_parse_command_at(raw: string, &c: RespCursor) -> vector[string]:
     let args: vector[string] = []
     raw_sz := len(raw)
-    
+
     // Skip leading delimiters
     while c.pos < raw_sz:
         b := byte_at(raw, c.pos)

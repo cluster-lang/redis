@@ -12,16 +12,11 @@ Cluster Redis is a high-performance in-memory key-value database daemon and RESP
 
 ---
 
-## ⚡ Performance Benchmark
+## ⚡ Cluster v2 Status & Concurrency Verification (Linux x86-64)
 
-Benchmarked against official Redis on Linux x86-64 over local TCP loopback using standard client workloads:
-
-| Metric | Cluster Redis (`cluster-redis`) | Official Redis | Advantage |
-| :--- | :--- | :--- | :--- |
-| **Throughput (GET/SET)** | **>204,000 req/sec** | ~140,000 req/sec | **⚡ ~1.45x higher throughput** |
-| **Memory Architecture** | Native compact memory | Jemalloc overhead | Zero GC pauses |
-| **Lines of Code** | **~2,400 lines** | ~150,000+ lines | **~62x more concise** |
-| **Binary Size** | **~165 KB** | ~4.5 MB | **~27x smaller footprint** |
+- **Borrow-Checked & Formatter-Clean:** Migrated `&s: RedisStore`, `&session: ClientSession`, `&d: Dict`, `&ql: QuickList`, `&keys`, `&argv`, and `&args` to Cluster v2 borrows (`0` `E4001` errors on `cl check` / `cl build`; `cl fmt --check` clean).
+- **ThreadSanitizer (`--tsan`) Verified:** `bin/cluster-redis` rebuilt cleanly with `--llvm -O3` (`218,768` bytes) and `CL-IL` (`--test` passed); concurrent 4-thread TCP RESP workload (`120` live `SET`/`GET`/`DEL` + `PING` ops) passed under `--tsan` with `0` data races.
+- **17-Phase Engine + ASan Clean:** All 17 Redis protocol & persistence phases (Strings, Lists, Hashes, Sets, ZSets, MULTI/EXEC, Pub/Sub, SCAN glob matching, `.clb` snapshots, Streams, Bitmaps, HyperLogLog, Geospatial, AOF, Lua `EVAL`/`EVALSHA`) pass under `--llvm -O3` and `--asan`.
 
 ---
 
@@ -32,16 +27,16 @@ The server engine consists of modular components under `src/`:
 ```
 redis/
 ├── bin/
-│   └── cluster-redis    # Standalone native executable (LLVM -O3)
+│   └── cluster-redis    # Standalone 218,768-byte native executable (LLVM -O3)
 ├── src/
 │   ├── dict.cl          # O(1) Hash Table with DJB2 hashing and intrusive node recycling
 │   ├── quicklist.cl     # O(1) Doubly-linked deque for LPUSH, RPUSH, LPOP, RPOP, LRANGE
 │   ├── resp.cl          # RESP wire protocol serializer and pipeline stream decoder
-│   ├── store.cl         # In-memory storage engine (Strings, Lists, Hashes, Sets, ZSets)
+│   ├── store.cl         # Mutex-guarded in-memory storage engine & glob SCAN matcher
 │   ├── server.cl        # Command dispatcher and transaction execution router
 │   └── main.cl          # Standalone TCP daemon listener and client coroutine spawner
 └── tests/
-    └── test_redis.cl    # 11-Suite automated test verification
+    └── test_redis.cl    # 17-Phase Automated Test Verification (LLVM -O3 & ASan clean)
 ```
 
 ---

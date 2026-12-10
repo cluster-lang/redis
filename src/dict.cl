@@ -60,8 +60,8 @@ fn dict_hash(s: string) -> int:
 // Purpose:  Initializes a new hash table with at least 16 buckets.
 // ------------------------------------------------------------------------------
 fn dict_new(num_buckets: int) -> Dict:
-    let mut b: vector[int] = []
-    let mut n: vector[DictNode] = []
+    let b: vector[int] = []
+    let n: vector[DictNode] = []
     let mut i: int = 0
     let mut cap: int = num_buckets
     if cap < 16:
@@ -73,10 +73,10 @@ fn dict_new(num_buckets: int) -> Dict:
 
 // ------------------------------------------------------------------------------
 // Function: dict_get
-// Syntax:   fn dict_get(d: Dict, key: string) -> int
+// Syntax:   fn dict_get(&d: Dict, key: string) -> int
 // Purpose:  Looks up key in hash table. Returns value index or -1 if not found.
 // ------------------------------------------------------------------------------
-fn dict_get(d: Dict, key: string) -> int:
+fn dict_get(&d: Dict, key: string) -> int:
     sz := len(d.buckets)
     if sz == 0:
         return -1
@@ -92,16 +92,16 @@ fn dict_get(d: Dict, key: string) -> int:
 
 // ------------------------------------------------------------------------------
 // Function: dict_set
-// Syntax:   fn dict_set(d: Dict, key: string, val_idx: int) -> void
+// Syntax:   fn dict_set(&d: Dict, key: string, val_idx: int) -> void
 // Purpose:  Inserts or updates key with value index, reusing recycled nodes when available.
 // ------------------------------------------------------------------------------
-fn dict_set(d: Dict, key: string, val_idx: int):
+fn dict_set(&d: Dict, key: string, val_idx: int):
     sz := len(d.buckets)
     if sz == 0:
         return
     h := dict_hash(key) % sz
     let mut cur: int = d.buckets[h]
-    
+
     // Check if key already exists
     while cur >= 0:
         let node: DictNode = d.nodes[cur]
@@ -131,10 +131,10 @@ fn dict_set(d: Dict, key: string, val_idx: int):
 
 // ------------------------------------------------------------------------------
 // Function: dict_del
-// Syntax:   fn dict_del(d: Dict, key: string) -> int
+// Syntax:   fn dict_del(&d: Dict, key: string) -> int
 // Purpose:  Removes key from hash table, linking node to free list. Returns 1 on success, 0 on absent.
 // ------------------------------------------------------------------------------
-fn dict_del(d: Dict, key: string) -> int:
+fn dict_del(&d: Dict, key: string) -> int:
     sz := len(d.buckets)
     if sz == 0:
         return 0
@@ -167,8 +167,8 @@ fn dict_del(d: Dict, key: string) -> int:
 
 // ------------------------------------------------------------------------------
 // Function: dict_size
-// Syntax:   fn dict_size(d: Dict) -> int
+// Syntax:   fn dict_size(&d: Dict) -> int
 // Purpose:  Returns total number of live keys in hash table.
 // ------------------------------------------------------------------------------
-fn dict_size(d: Dict) -> int:
+fn dict_size(&d: Dict) -> int:
     return d.count

@@ -60,7 +60,7 @@ fn entry_new_string(key: string, val: string, exp: int) -> RedisEntry:
     let hll: vector[int] = []
     return RedisEntry(key, val, "string", ql, el, hk, hv, sm, zm, zs, st_id, st_f, hll, exp)
 
-fn entry_new_list(key: string, items: vector[string]) -> RedisEntry:
+fn entry_new_list(key: string, &items: vector[string]) -> RedisEntry:
     ql := quicklist_new()
     let mut i: int = 0
     while i < len(items):
@@ -138,13 +138,13 @@ fn store_new() -> RedisStore:
     m := mutex_create()
     return RedisStore(list, d, m, s_list, 0, 0, 0, "", sh_h, sh_s)
 
-fn store_insert_entry(s: RedisStore, entry: RedisEntry) -> int:
+fn store_insert_entry(&s: RedisStore, entry: RedisEntry) -> int:
     new_idx := len(s.entries)
     s.entries.push(entry)
     dict_set(s.key_dict, entry.key, new_idx)
     return new_idx
 
-fn store_find_idx(s: RedisStore, key: string) -> int:
+fn store_find_idx(&s: RedisStore, key: string) -> int:
     idx := dict_get(s.key_dict, key)
     if idx < 0:
         return -1
@@ -162,7 +162,7 @@ fn store_find_idx(s: RedisStore, key: string) -> int:
 // String Operations (SET, GET, EXISTS, DEL, INCR, STRLEN, APPEND, SETNX, GETSET, GETRANGE, SETRANGE)
 // ------------------------------------------------------------------------------
 
-fn store_set(s: RedisStore, key: string, val: string, ttl_seconds: int) -> void:
+fn store_set(&s: RedisStore, key: string, val: string, ttl_seconds: int) -> void:
     let mut exp: int = -1
     if ttl_seconds > 0:
         exp = s.now_tick + ttl_seconds
@@ -178,20 +178,20 @@ fn store_set(s: RedisStore, key: string, val: string, ttl_seconds: int) -> void:
     entry := entry_new_string(key, val, exp)
     store_insert_entry(s, entry)
 
-fn store_get(s: RedisStore, key: string) -> string:
+fn store_get(&s: RedisStore, key: string) -> string:
     idx := store_find_idx(s, key)
     if idx >= 0:
         let e: RedisEntry = s.entries[idx]
         return e.val
     return ""
 
-fn store_exists(s: RedisStore, key: string) -> int:
+fn store_exists(&s: RedisStore, key: string) -> int:
     idx := store_find_idx(s, key)
     if idx >= 0:
         return 1
     return 0
 
-fn store_del(s: RedisStore, key: string) -> int:
+fn store_del(&s: RedisStore, key: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -205,28 +205,28 @@ fn store_del(s: RedisStore, key: string) -> int:
     s.entries.pop()
     return 1
 
-fn store_setnx(s: RedisStore, key: string, val: string) -> int:
+fn store_setnx(&s: RedisStore, key: string, val: string) -> int:
     if store_exists(s, key) == 1:
         return 0
     store_set(s, key, val, -1)
     return 1
 
-fn store_getset(s: RedisStore, key: string, val: string) -> string:
+fn store_getset(&s: RedisStore, key: string, val: string) -> string:
     old := store_get(s, key)
     store_set(s, key, val, -1)
     return old
 
-fn store_strlen(s: RedisStore, key: string) -> int:
+fn store_strlen(&s: RedisStore, key: string) -> int:
     val := store_get(s, key)
     return len(val)
 
-fn store_append(s: RedisStore, key: string, append_val: string) -> int:
+fn store_append(&s: RedisStore, key: string, append_val: string) -> int:
     val := store_get(s, key)
     new_val := val + append_val
     store_set(s, key, new_val, -1)
     return len(new_val)
 
-fn store_getrange(s: RedisStore, key: string, start: int, end: int) -> string:
+fn store_getrange(&s: RedisStore, key: string, start: int, end: int) -> string:
     val := store_get(s, key)
     sz := len(val)
     if sz == 0:
@@ -245,7 +245,7 @@ fn store_getrange(s: RedisStore, key: string, start: int, end: int) -> string:
         return ""
     return substring(val, s_idx, e_idx - s_idx + 1)
 
-fn store_setrange(s: RedisStore, key: string, offset: int, new_val: string) -> int:
+fn store_setrange(&s: RedisStore, key: string, offset: int, new_val: string) -> int:
     let mut cur: string = store_get(s, key)
     while len(cur) < offset:
         cur = cur + " "
@@ -259,7 +259,7 @@ fn store_setrange(s: RedisStore, key: string, offset: int, new_val: string) -> i
     store_set(s, key, out, -1)
     return len(out)
 
-fn store_incr(s: RedisStore, key: string, delta: int) -> int:
+fn store_incr(&s: RedisStore, key: string, delta: int) -> int:
     cur := store_get(s, key)
     let mut num: int = 0
     if len(cur) > 0:
@@ -268,7 +268,7 @@ fn store_incr(s: RedisStore, key: string, delta: int) -> int:
     store_set(s, key, str(num), -1)
     return num
 
-fn store_type(s: RedisStore, key: string) -> string:
+fn store_type(&s: RedisStore, key: string) -> string:
     idx := store_find_idx(s, key)
     if idx < 0:
         return "none"
@@ -279,11 +279,11 @@ fn store_type(s: RedisStore, key: string) -> string:
 // Bitmaps / Bit Operations (SETBIT, GETBIT, BITCOUNT, BITPOS)
 // ------------------------------------------------------------------------------
 
-fn store_setbit(s: RedisStore, key: string, offset: int, val: int) -> int:
+fn store_setbit(&s: RedisStore, key: string, offset: int, val: int) -> int:
     byte_idx := offset / 8
     bit_idx := 7 - (offset % 8)
     let mut cur: string = store_get(s, key)
-    
+
     while len(cur) <= byte_idx:
         cur = cur + chr(0)
 
@@ -306,7 +306,7 @@ fn store_setbit(s: RedisStore, key: string, offset: int, val: int) -> int:
     store_set(s, key, updated, -1)
     return old_bit
 
-fn store_getbit(s: RedisStore, key: string, offset: int) -> int:
+fn store_getbit(&s: RedisStore, key: string, offset: int) -> int:
     byte_idx := offset / 8
     bit_idx := 7 - (offset % 8)
     cur := store_get(s, key)
@@ -315,7 +315,7 @@ fn store_getbit(s: RedisStore, key: string, offset: int) -> int:
     b := byte_at(cur, byte_idx)
     return (b >> bit_idx) & 1
 
-fn store_bitcount(s: RedisStore, key: string, start: int, end: int) -> int:
+fn store_bitcount(&s: RedisStore, key: string, start: int, end: int) -> int:
     cur := store_get(s, key)
     sz := len(cur)
     if sz == 0:
@@ -359,7 +359,7 @@ fn hash_fnv1a(str_val: string) -> int:
         i = i + 1
     return h
 
-fn store_pfadd(s: RedisStore, key: string, elements: vector[string]) -> int:
+fn store_pfadd(&s: RedisStore, key: string, elements: vector[string]) -> int:
     idx := store_find_idx(s, key)
     let mut real_idx: int = idx
     if real_idx < 0:
@@ -372,7 +372,7 @@ fn store_pfadd(s: RedisStore, key: string, elements: vector[string]) -> int:
         let zs: vector[string] = []
         let st_id: vector[string] = []
         let st_f: vector[string] = []
-        let mut hll: vector[int] = []
+        let hll: vector[int] = []
         let mut reg_i: int = 0
         while reg_i < 16:
             hll.push(0)
@@ -404,7 +404,7 @@ fn store_pfadd(s: RedisStore, key: string, elements: vector[string]) -> int:
         elem_i = elem_i + 1
     return altered
 
-fn store_pfcount(s: RedisStore, key: string) -> int:
+fn store_pfcount(&s: RedisStore, key: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -437,7 +437,7 @@ fn store_pfcount(s: RedisStore, key: string) -> int:
 // Redis Streams (XADD, XLEN, XRANGE, XDEL)
 // ------------------------------------------------------------------------------
 
-fn store_xadd(s: RedisStore, key: string, id: string, fields: vector[string]) -> string:
+fn store_xadd(&s: RedisStore, key: string, id: string, fields: vector[string]) -> string:
     idx := store_find_idx(s, key)
     let mut real_idx: int = idx
     if real_idx < 0:
@@ -461,7 +461,7 @@ fn store_xadd(s: RedisStore, key: string, id: string, fields: vector[string]) ->
     e.stream_fields.push(field_blob)
     return assigned_id
 
-fn store_xlen(s: RedisStore, key: string) -> int:
+fn store_xlen(&s: RedisStore, key: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -474,7 +474,7 @@ fn store_xlen(s: RedisStore, key: string) -> int:
         i = i + 1
     return count
 
-fn store_xdel(s: RedisStore, key: string, id: string) -> int:
+fn store_xdel(&s: RedisStore, key: string, id: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -491,7 +491,7 @@ fn store_xdel(s: RedisStore, key: string, id: string) -> int:
 // Geospatial Support (GEOADD, GEOPOS)
 // ------------------------------------------------------------------------------
 
-fn store_geoadd(s: RedisStore, key: string, lon_str: string, lat_str: string, member: string) -> int:
+fn store_geoadd(&s: RedisStore, key: string, lon_str: string, lat_str: string, member: string) -> int:
     lon := to_int(lon_str)
     lat := to_int(lat_str)
     score_val := (lat + 90) * 360 + (lon + 180)
@@ -500,7 +500,7 @@ fn store_geoadd(s: RedisStore, key: string, lon_str: string, lat_str: string, me
     store_hset(s, coord_key, member, lon_str + "," + lat_str)
     return 1
 
-fn store_geopos(s: RedisStore, key: string, member: string) -> string:
+fn store_geopos(&s: RedisStore, key: string, member: string) -> string:
     coord_key := key + ":__coords__"
     return store_hget(s, coord_key, member)
 
@@ -508,7 +508,7 @@ fn store_geopos(s: RedisStore, key: string, member: string) -> string:
 // Lists (LPUSH, RPUSH, LPOP, RPOP, LLEN, LINDEX, LRANGE)
 // ------------------------------------------------------------------------------
 
-fn store_lpush(s: RedisStore, key: string, val: string) -> int:
+fn store_lpush(&s: RedisStore, key: string, val: string) -> int:
     idx := store_find_idx(s, key)
     if idx >= 0:
         let e: RedisEntry = s.entries[idx]
@@ -519,7 +519,7 @@ fn store_lpush(s: RedisStore, key: string, val: string) -> int:
     store_insert_entry(s, entry)
     return 1
 
-fn store_rpush(s: RedisStore, key: string, val: string) -> int:
+fn store_rpush(&s: RedisStore, key: string, val: string) -> int:
     idx := store_find_idx(s, key)
     if idx >= 0:
         let e: RedisEntry = s.entries[idx]
@@ -530,35 +530,35 @@ fn store_rpush(s: RedisStore, key: string, val: string) -> int:
     store_insert_entry(s, entry)
     return 1
 
-fn store_lpop(s: RedisStore, key: string) -> string:
+fn store_lpop(&s: RedisStore, key: string) -> string:
     idx := store_find_idx(s, key)
     if idx < 0:
         return ""
     let e: RedisEntry = s.entries[idx]
     return quicklist_lpop(e.qlist)
 
-fn store_rpop(s: RedisStore, key: string) -> string:
+fn store_rpop(&s: RedisStore, key: string) -> string:
     idx := store_find_idx(s, key)
     if idx < 0:
         return ""
     let e: RedisEntry = s.entries[idx]
     return quicklist_rpop(e.qlist)
 
-fn store_llen(s: RedisStore, key: string) -> int:
+fn store_llen(&s: RedisStore, key: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
     let e: RedisEntry = s.entries[idx]
     return quicklist_len(e.qlist)
 
-fn store_lindex(s: RedisStore, key: string, target_idx: int) -> string:
+fn store_lindex(&s: RedisStore, key: string, target_idx: int) -> string:
     idx := store_find_idx(s, key)
     if idx < 0:
         return ""
     let e: RedisEntry = s.entries[idx]
     return quicklist_index(e.qlist, target_idx)
 
-fn store_lrange(s: RedisStore, key: string, start: int, stop: int) -> vector[string]:
+fn store_lrange(&s: RedisStore, key: string, start: int, stop: int) -> vector[string]:
     idx := store_find_idx(s, key)
     let empty_res: vector[string] = []
     if idx < 0:
@@ -570,7 +570,7 @@ fn store_lrange(s: RedisStore, key: string, start: int, stop: int) -> vector[str
 // Hashes (HSET, HGET, HDEL, HEXISTS, HLEN, HGETALL, HKEYS, HVALS)
 // ------------------------------------------------------------------------------
 
-fn store_hset(s: RedisStore, key: string, field: string, val: string) -> int:
+fn store_hset(&s: RedisStore, key: string, field: string, val: string) -> int:
     idx := store_find_idx(s, key)
     let mut real_idx: int = idx
     if real_idx < 0:
@@ -589,7 +589,7 @@ fn store_hset(s: RedisStore, key: string, field: string, val: string) -> int:
     e.hash_vals.push(val)
     return 1
 
-fn store_hget(s: RedisStore, key: string, field: string) -> string:
+fn store_hget(&s: RedisStore, key: string, field: string) -> string:
     idx := store_find_idx(s, key)
     if idx < 0:
         return ""
@@ -601,7 +601,7 @@ fn store_hget(s: RedisStore, key: string, field: string) -> string:
         i = i + 1
     return ""
 
-fn store_hdel(s: RedisStore, key: string, field: string) -> int:
+fn store_hdel(&s: RedisStore, key: string, field: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -619,7 +619,7 @@ fn store_hdel(s: RedisStore, key: string, field: string) -> int:
         i = i + 1
     return 0
 
-fn store_hexists(s: RedisStore, key: string, field: string) -> int:
+fn store_hexists(&s: RedisStore, key: string, field: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -631,14 +631,14 @@ fn store_hexists(s: RedisStore, key: string, field: string) -> int:
         i = i + 1
     return 0
 
-fn store_hlen(s: RedisStore, key: string) -> int:
+fn store_hlen(&s: RedisStore, key: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
     let e: RedisEntry = s.entries[idx]
     return len(e.hash_keys)
 
-fn store_hgetall(s: RedisStore, key: string) -> vector[string]:
+fn store_hgetall(&s: RedisStore, key: string) -> vector[string]:
     let res: vector[string] = []
     idx := store_find_idx(s, key)
     if idx < 0:
@@ -651,7 +651,7 @@ fn store_hgetall(s: RedisStore, key: string) -> vector[string]:
         i = i + 1
     return res
 
-fn store_hkeys(s: RedisStore, key: string) -> vector[string]:
+fn store_hkeys(&s: RedisStore, key: string) -> vector[string]:
     let res: vector[string] = []
     idx := store_find_idx(s, key)
     if idx < 0:
@@ -663,7 +663,7 @@ fn store_hkeys(s: RedisStore, key: string) -> vector[string]:
         i = i + 1
     return res
 
-fn store_hvals(s: RedisStore, key: string) -> vector[string]:
+fn store_hvals(&s: RedisStore, key: string) -> vector[string]:
     let res: vector[string] = []
     idx := store_find_idx(s, key)
     if idx < 0:
@@ -679,7 +679,7 @@ fn store_hvals(s: RedisStore, key: string) -> vector[string]:
 // Sets (SADD, SREM, SMEMBERS, SISMEMBER, SCARD)
 // ------------------------------------------------------------------------------
 
-fn store_sadd(s: RedisStore, key: string, member: string) -> int:
+fn store_sadd(&s: RedisStore, key: string, member: string) -> int:
     idx := store_find_idx(s, key)
     let mut real_idx: int = idx
     if real_idx < 0:
@@ -696,7 +696,7 @@ fn store_sadd(s: RedisStore, key: string, member: string) -> int:
     e.set_members.push(member)
     return 1
 
-fn store_srem(s: RedisStore, key: string, member: string) -> int:
+fn store_srem(&s: RedisStore, key: string, member: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -712,7 +712,7 @@ fn store_srem(s: RedisStore, key: string, member: string) -> int:
         i = i + 1
     return 0
 
-fn store_smembers(s: RedisStore, key: string) -> vector[string]:
+fn store_smembers(&s: RedisStore, key: string) -> vector[string]:
     let res: vector[string] = []
     idx := store_find_idx(s, key)
     if idx < 0:
@@ -724,7 +724,7 @@ fn store_smembers(s: RedisStore, key: string) -> vector[string]:
         i = i + 1
     return res
 
-fn store_sismember(s: RedisStore, key: string, member: string) -> int:
+fn store_sismember(&s: RedisStore, key: string, member: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -736,7 +736,7 @@ fn store_sismember(s: RedisStore, key: string, member: string) -> int:
         i = i + 1
     return 0
 
-fn store_scard(s: RedisStore, key: string) -> int:
+fn store_scard(&s: RedisStore, key: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -747,7 +747,7 @@ fn store_scard(s: RedisStore, key: string) -> int:
 // Sorted Sets (ZADD, ZRANGE, ZREVRANGE, ZSCORE, ZCARD, ZREM, ZRANK, ZINCRBY)
 // ------------------------------------------------------------------------------
 
-fn store_zadd(s: RedisStore, key: string, score: string, member: string) -> int:
+fn store_zadd(&s: RedisStore, key: string, score: string, member: string) -> int:
     idx := store_find_idx(s, key)
     let mut real_idx: int = idx
     if real_idx < 0:
@@ -766,7 +766,7 @@ fn store_zadd(s: RedisStore, key: string, score: string, member: string) -> int:
     e.zset_scores.push(score)
     return 1
 
-fn store_zscore(s: RedisStore, key: string, member: string) -> string:
+fn store_zscore(&s: RedisStore, key: string, member: string) -> string:
     idx := store_find_idx(s, key)
     if idx < 0:
         return ""
@@ -778,14 +778,14 @@ fn store_zscore(s: RedisStore, key: string, member: string) -> string:
         i = i + 1
     return ""
 
-fn store_zcard(s: RedisStore, key: string) -> int:
+fn store_zcard(&s: RedisStore, key: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
     let e: RedisEntry = s.entries[idx]
     return len(e.zset_members)
 
-fn store_zrem(s: RedisStore, key: string, member: string) -> int:
+fn store_zrem(&s: RedisStore, key: string, member: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return 0
@@ -803,7 +803,7 @@ fn store_zrem(s: RedisStore, key: string, member: string) -> int:
         i = i + 1
     return 0
 
-fn store_zrank(s: RedisStore, key: string, member: string) -> int:
+fn store_zrank(&s: RedisStore, key: string, member: string) -> int:
     idx := store_find_idx(s, key)
     if idx < 0:
         return -1
@@ -821,7 +821,7 @@ fn store_zrank(s: RedisStore, key: string, member: string) -> int:
         i = i + 1
     return rank
 
-fn store_zrange(s: RedisStore, key: string, start: int, stop: int, with_scores: int) -> vector[string]:
+fn store_zrange(&s: RedisStore, key: string, start: int, stop: int, with_scores: int) -> vector[string]:
     let res: vector[string] = []
     idx := store_find_idx(s, key)
     if idx < 0:
@@ -868,7 +868,7 @@ fn store_zrange(s: RedisStore, key: string, start: int, stop: int, with_scores: 
         cur = cur + 1
     return res
 
-fn store_zrevrange(s: RedisStore, key: string, start: int, stop: int, with_scores: int) -> vector[string]:
+fn store_zrevrange(&s: RedisStore, key: string, start: int, stop: int, with_scores: int) -> vector[string]:
     let res: vector[string] = []
     idx := store_find_idx(s, key)
     if idx < 0:
@@ -915,7 +915,7 @@ fn store_zrevrange(s: RedisStore, key: string, start: int, stop: int, with_score
         cur = cur + 1
     return res
 
-fn store_zincrby(s: RedisStore, key: string, delta: string, member: string) -> string:
+fn store_zincrby(&s: RedisStore, key: string, delta: string, member: string) -> string:
     cur_sc := store_zscore(s, key, member)
     let mut sc_num: int = 0
     if len(cur_sc) > 0:
@@ -929,7 +929,7 @@ fn store_zincrby(s: RedisStore, key: string, delta: string, member: string) -> s
 // Pub / Sub Messaging Engine
 // ------------------------------------------------------------------------------
 
-fn store_subscribe(s: RedisStore, ch: string, client_fd: int) -> int:
+fn store_subscribe(&s: RedisStore, ch: string, client_fd: int) -> int:
     let mut i: int = 0
     while i < len(s.subs):
         let sub: PubSubSubscription = s.subs[i]
@@ -940,7 +940,7 @@ fn store_subscribe(s: RedisStore, ch: string, client_fd: int) -> int:
     s.subs.push(new_sub)
     return len(s.subs)
 
-fn store_unsubscribe(s: RedisStore, ch: string, client_fd: int) -> int:
+fn store_unsubscribe(&s: RedisStore, ch: string, client_fd: int) -> int:
     let mut i: int = 0
     while i < len(s.subs):
         let sub: PubSubSubscription = s.subs[i]
@@ -953,7 +953,7 @@ fn store_unsubscribe(s: RedisStore, ch: string, client_fd: int) -> int:
         i = i + 1
     return len(s.subs)
 
-fn store_unsubscribe_all(s: RedisStore, client_fd: int) -> int:
+fn store_unsubscribe_all(&s: RedisStore, client_fd: int) -> int:
     let mut i: int = 0
     while i < len(s.subs):
         let sub: PubSubSubscription = s.subs[i]
@@ -966,7 +966,7 @@ fn store_unsubscribe_all(s: RedisStore, client_fd: int) -> int:
             i = i + 1
     return len(s.subs)
 
-fn store_publish(s: RedisStore, ch: string, message: string) -> int:
+fn store_publish(&s: RedisStore, ch: string, message: string) -> int:
     let mut count: int = 0
     let mut i: int = 0
     while i < len(s.subs):
@@ -983,12 +983,39 @@ fn store_publish(s: RedisStore, ch: string, message: string) -> int:
 // Key Management, Scan, and Flushing
 // ------------------------------------------------------------------------------
 
-fn store_flushall(s: RedisStore) -> void:
+fn store_flushall(&s: RedisStore) -> void:
     let empty: vector[RedisEntry] = []
     s.entries = empty
     s.key_dict = dict_new(65536)
 
-fn store_scan(s: RedisStore, cursor: int, pattern: string) -> vector[string]:
+fn _redis_glob_match(pat: string, text: string) -> int:
+    let p_len: int = len(pat)
+    let t_len: int = len(text)
+    let mut p: int = 0
+    let mut t: int = 0
+    let mut star_p: int = -1
+    let mut match_t: int = -1
+    while t < t_len:
+        if p < p_len and (byte_at(pat, p) == byte_at(text, t) or byte_at(pat, p) == 63):
+            p = p + 1
+            t = t + 1
+        elif p < p_len and byte_at(pat, p) == 42:
+            star_p = p
+            p = p + 1
+            match_t = t
+        elif star_p != -1:
+            p = star_p + 1
+            match_t = match_t + 1
+            t = match_t
+        else:
+            return 0
+    while p < p_len and byte_at(pat, p) == 42:
+        p = p + 1
+    if p == p_len:
+        return 1
+    return 0
+
+fn store_scan(&s: RedisStore, cursor: int, pattern: string) -> vector[string]:
     let keys: vector[string] = []
     let mut i: int = cursor
     let sz: int = len(s.entries)
@@ -996,12 +1023,12 @@ fn store_scan(s: RedisStore, cursor: int, pattern: string) -> vector[string]:
         let e: RedisEntry = s.entries[i]
         if len(pattern) == 0 or pattern == "*":
             keys.push(e.key)
-        elif string_contains(e.key, pattern) == 1:
+        elif _redis_glob_match(pattern, e.key) == 1:
             keys.push(e.key)
         i = i + 1
     return keys
 
-fn store_advance_time(s: RedisStore, seconds: int) -> int:
+fn store_advance_time(&s: RedisStore, seconds: int) -> int:
     s.now_tick = s.now_tick + seconds
     let mut expired_count: int = 0
     let mut i: int = 0
@@ -1024,7 +1051,7 @@ fn store_advance_time(s: RedisStore, seconds: int) -> int:
 // Persistence Engine: AOF and .clb Snapshots
 // ------------------------------------------------------------------------------
 
-fn store_bgrewriteaof(s: RedisStore, filepath: string) -> int:
+fn store_bgrewriteaof(&s: RedisStore, filepath: string) -> int:
     let mut aof_buf: string = ""
     let mut i: int = 0
     while i < len(s.entries):
@@ -1055,11 +1082,11 @@ fn store_bgrewriteaof(s: RedisStore, filepath: string) -> int:
     file_write(filepath, aof_buf)
     return 1
 
-fn store_save_rdb(s: RedisStore, filepath: string) -> int:
+fn store_save_rdb(&s: RedisStore, filepath: string) -> int:
     doc := clb_new()
     clb_set_int(doc, "__rdb_version__", 3)
     clb_set_int(doc, "__entry_count__", len(s.entries))
-    
+
     let mut i: int = 0
     while i < len(s.entries):
         let e: RedisEntry = s.entries[i]
@@ -1068,7 +1095,7 @@ fn store_save_rdb(s: RedisStore, filepath: string) -> int:
         clb_set_string(doc, pfx + "type", e.val_type)
         clb_set_string(doc, pfx + "val", e.val)
         clb_set_int(doc, pfx + "exp", e.expire_at)
-        
+
         if e.val_type == "list":
             let lv: vector[string] = quicklist_to_vector(e.qlist)
             clb_set_int(doc, pfx + "l_cnt", len(lv))
@@ -1099,11 +1126,11 @@ fn store_save_rdb(s: RedisStore, filepath: string) -> int:
         i = i + 1
     return clb_save(filepath, doc)
 
-fn store_load_rdb(s: RedisStore, filepath: string) -> int:
+fn store_load_rdb(&s: RedisStore, filepath: string) -> int:
     doc := clb_load(filepath)
     if clb_has(doc, "__rdb_version__") == 0:
         return 0
-        
+
     store_flushall(s)
     count := clb_get_int(doc, "__entry_count__", 0)
     let mut i: int = 0
@@ -1113,7 +1140,7 @@ fn store_load_rdb(s: RedisStore, filepath: string) -> int:
         vtype := clb_get_string(doc, pfx + "type", "string")
         val := clb_get_string(doc, pfx + "val", "")
         exp := clb_get_int(doc, pfx + "exp", -1)
-        
+
         let list_v: vector[string] = []
         let hash_k: vector[string] = []
         let hash_v: vector[string] = []
@@ -1123,7 +1150,7 @@ fn store_load_rdb(s: RedisStore, filepath: string) -> int:
         let stream_ids: vector[string] = []
         let stream_fields: vector[string] = []
         let hll_regs: vector[int] = []
-        
+
         if vtype == "list":
             l_cnt := clb_get_int(doc, pfx + "l_cnt", 0)
             let mut j: int = 0
@@ -1156,7 +1183,7 @@ fn store_load_rdb(s: RedisStore, filepath: string) -> int:
                 zset_m.push(zm)
                 zset_s.push(zs)
                 j = j + 1
-                
+
         if vtype == "list":
             entry := entry_new_list(key, list_v)
             entry.val = val

@@ -55,7 +55,7 @@ fn str_to_upper(s: string) -> string:
         i = i + 1
     return out
 
-fn server_info(s: RedisStore) -> string:
+fn server_info(&s: RedisStore) -> string:
     let mut info: string = "# Server\r\n"
     info = info + "redis_version:1.0.0-cluster\r\n"
     info = info + "redis_mode:standalone\r\n"
@@ -116,7 +116,7 @@ fn strip_quotes(s: string) -> string:
             return substring(trimmed, 1, sz - 2)
     return trimmed
 
-fn resolve_script_token(token: string, keys: vector[string], argv: vector[string]) -> string:
+fn resolve_script_token(token: string, &keys: vector[string], &argv: vector[string]) -> string:
     raw := strip_quotes(token)
     if len(raw) >= 7 and substring(raw, 0, 5) == "KEYS[":
         k_idx := to_int(substring(raw, 5, len(raw) - 6)) - 1
@@ -130,7 +130,7 @@ fn resolve_script_token(token: string, keys: vector[string], argv: vector[string
         return ""
     return raw
 
-fn parse_call_args(args_str: string, keys: vector[string], argv: vector[string]) -> vector[string]:
+fn parse_call_args(args_str: string, &keys: vector[string], &argv: vector[string]) -> vector[string]:
     let parsed: vector[string] = []
     let sz: int = len(args_str)
     let mut cur: string = ""
@@ -148,7 +148,7 @@ fn parse_call_args(args_str: string, keys: vector[string], argv: vector[string])
         parsed.push(resolve_script_token(cur, keys, argv))
     return parsed
 
-fn evaluate_lua_script(s: RedisStore, session: ClientSession, script: string, keys: vector[string], argv: vector[string]) -> string:
+fn evaluate_lua_script(&s: RedisStore, &session: ClientSession, script: string, &keys: vector[string], &argv: vector[string]) -> string:
     if string_contains(script, "redis.call") == 1:
         let sz: int = len(script)
         let mut call_pos: int = 0
@@ -183,7 +183,7 @@ fn evaluate_lua_script(s: RedisStore, session: ClientSession, script: string, ke
 // Command Dispatcher
 // ------------------------------------------------------------------------------
 
-fn server_execute_args_session(s: RedisStore, session: ClientSession, args: vector[string]) -> string:
+fn server_execute_args_session(&s: RedisStore, &session: ClientSession, &args: vector[string]) -> string:
     if len(args) == 0:
         return resp_encode_error("empty command")
 
@@ -460,7 +460,7 @@ fn server_execute_args_session(s: RedisStore, session: ClientSession, args: vect
     if cmd == "PFADD":
         if len(args) < 3:
             return resp_encode_error("wrong number of arguments for 'pfadd' command")
-        let mut elems: vector[string] = []
+        let elems: vector[string] = []
         let mut ei: int = 2
         while ei < len(args):
             elems.push(args[ei])
@@ -478,7 +478,7 @@ fn server_execute_args_session(s: RedisStore, session: ClientSession, args: vect
             return resp_encode_error("wrong number of arguments for 'xadd' command")
         stream_key := args[1]
         id_str := args[2]
-        let mut f_vec: vector[string] = []
+        let f_vec: vector[string] = []
         let mut f_i: int = 3
         while f_i < len(args):
             f_vec.push(args[f_i])
@@ -555,12 +555,12 @@ fn server_execute_args_session(s: RedisStore, session: ClientSession, args: vect
             return resp_encode_error("wrong number of arguments for 'eval' command")
         script_code := args[1]
         num_k := to_int(args[2])
-        let mut keys: vector[string] = []
+        let keys: vector[string] = []
         let mut k_i: int = 0
         while k_i < num_k and 3 + k_i < len(args):
             keys.push(args[3 + k_i])
             k_i = k_i + 1
-        let mut argv: vector[string] = []
+        let argv: vector[string] = []
         let mut a_i: int = 3 + num_k
         while a_i < len(args):
             argv.push(args[a_i])
@@ -581,12 +581,12 @@ fn server_execute_args_session(s: RedisStore, session: ClientSession, args: vect
         if len(matched_code) == 0:
             return resp_encode_error("NOSCRIPT No matching script. Please use EVAL.")
         num_k := to_int(args[2])
-        let mut keys: vector[string] = []
+        let keys: vector[string] = []
         let mut k_i: int = 0
         while k_i < num_k and 3 + k_i < len(args):
             keys.push(args[3 + k_i])
             k_i = k_i + 1
-        let mut argv: vector[string] = []
+        let argv: vector[string] = []
         let mut a_i: int = 3 + num_k
         while a_i < len(args):
             argv.push(args[a_i])
@@ -961,7 +961,7 @@ fn server_execute_args_session(s: RedisStore, session: ClientSession, args: vect
     return resp_encode_error("unknown command '" + args[0] + "'")
 
 // Buffer processor with session awareness
-fn server_process_buffer_session(s: RedisStore, session: ClientSession, raw: string) -> string:
+fn server_process_buffer_session(&s: RedisStore, &session: ClientSession, raw: string) -> string:
     cursor := cursor_new(0)
     let mut out: string = ""
     while cursor.pos < len(raw):
@@ -978,6 +978,6 @@ fn server_process_buffer_session(s: RedisStore, session: ClientSession, raw: str
     return out
 
 // Single request entry point
-fn server_execute(s: RedisStore, raw_req: string) -> string:
+fn server_execute(&s: RedisStore, raw_req: string) -> string:
     session := session_new(-1)
     return server_process_buffer_session(s, session, raw_req)
