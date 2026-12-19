@@ -85,3 +85,4 @@ This software is released under the **Cluster Community & Fair-Source License (C
 - **Commercial Enterprise License Required:**
   - Commercial companies, startups, and for-profit businesses using Cluster Redis in commercial products, SaaS services, proprietary closed-source systems, or revenue-generating operations are required to purchase a commercial license.
   - Contact: **`zk-mohammad@proton.me`** (`mohammadzaid/(cluster)`).
+
